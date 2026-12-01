@@ -165,15 +165,18 @@ function draw(sh, t) {
     panel(ctx, px, py, pw + (narrow ? 26 : 40), ph, st.dmode === 'cw' ? 'CW DOPPLER' : 'PW DOPPLER');
     const box = { x: px + 6, y: py + 24, w: pw - 8, h: ph - 30 };
     const beats = narrow ? 2 : 3;
+    // Pulsed wave shows the Nyquist limit on each side of a centred baseline, so every velocity past
+    // the limit returns from the opposite edge. Continuous wave has no limit: more room above.
+    const base = st.dmode === 'cw' ? 0.62 : 0.5;
     spectral(ctx, box, {
       fn: (u) => D.vm * shape(u * beats * RRs),
-      scale, base: 0.62, mode: st.dmode, nyq: st.dmode === 'cw' ? Infinity : nyq, broad: st.dmode === 'cw' ? 0.6 : 0.1,
+      scale, base, mode: st.dmode, nyq: st.dmode === 'cw' ? Infinity : nyq, broad: st.dmode === 'cw' ? 0.6 : 0.1,
       key: `shift|${st.dmode}|${D.vm.toFixed(3)}|${scale.toFixed(3)}|${beats}`, seed: 9,
     });
-    vscale(ctx, box, scale, 0.62, scale > 2 ? 1 : 0.5);
+    vscale(ctx, box, scale, base, scale > 2 ? 1 : 0.5);
     // measured peak and the Nyquist line
-    const k = (box.h * 0.62) / scale;
-    const yb = box.y + box.h * 0.62;
+    const k = (box.h * base) / scale;
+    const yb = box.y + box.h * base;
     ctx.save();
     ctx.font = `500 11px ${MONO}`;
     if (!D.alias) {

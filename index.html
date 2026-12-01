@@ -134,14 +134,20 @@
 // a chapter whose figure needs the heart model at once: its files and modules load from the start
 (() => {
   const MODEL = ['windows', 'eject', 'fill', 'rv', 'as', 'ar', 'ms', 'mr', 'tr', 'tee', 'tavr', 'mteer', 'tteer', 'aorta', 'stress', 'strain', 'hcm', 'amyloid', 'peri', 'prosthetic', 'endocarditis', 'shunts', 'masses', 'mi', 'lvad'];
-  if (!MODEL.includes(location.hash.slice(1))) return;
+  const POSTER = { windows: 'assets/plates/anterior_normal.webp', tee: 'assets/plates/anterior_normal.webp' };
+  // the chapter in both forms of the address: /tavr (the site) and #tavr (a local server, an old link)
+  const KEYS = [location.hash.slice(1), location.pathname.replace(/^\/+|\/+$/g, '')];
   const add = (rel, href, as) => {
     const l = document.createElement('link');
     l.rel = rel;
     l.href = href;
-    if (as) { l.as = as; l.crossOrigin = 'anonymous'; }
+    if (as) l.as = as;
+    if (as === 'fetch') l.crossOrigin = 'anonymous';
     document.head.appendChild(l);
   };
+  const shown = KEYS.find((k) => Object.prototype.hasOwnProperty.call(POSTER, k));
+  if (shown) add('preload', POSTER[shown], 'image');
+  if (!KEYS.some((k) => MODEL.includes(k))) return;
   for (const f of ['assets/anatomy.json', 'assets/heart.json', 'assets/valves.json', 'assets/hinges.json']) add('preload', f, 'fetch');
   for (const f of ['src/gl/pabend.js', 'src/gl/rvdetail.js', 'src/gl/mvopen.js', 'src/gl/phenomesh.js', 'src/echo.js', 'src/gl/liver3d.js']) add('modulepreload', f);
 })();
@@ -222,7 +228,7 @@
       <figcaption class="sr-only">An ultrasound beam intersects flowing blood at an angle. The Doppler display below shows the measured velocity, the Nyquist limit and aliasing.</figcaption>
     </figure>
     <figure class="fig" id="fig-windows">
-      <img class="poster" src="assets/plates/anterior_normal.webp" alt="" width="1400" height="1500">
+      <img class="poster" src="assets/plates/anterior_normal.webp" alt="" width="1400" height="1500" loading="lazy">
       <div class="split views3">
         <div class="pane-3d pane-planes"><div class="gl-host"></div><canvas class="ink" id="windows-ink" aria-hidden="true"></canvas><p class="pane-label" id="windows-planelabel">Probe and body</p><p class="fig-note" id="windows-note">Drag to orbit</p></div>
         <div class="pane-3d pane-section"><div class="gl-host"></div><div class="overlay" id="windows-overlay"></div><p class="pane-label" id="windows-3dlabel">Cross-section</p></div>
@@ -232,7 +238,7 @@
     </figure>
     <!-- Planes, archived: hidden, and not in CHAPTERS (src/order.js, SHOW_PLANES) -->
     <figure class="fig" id="fig-planes" hidden>
-      <img class="poster" src="assets/plates/anterior_normal.webp" alt="" width="1400" height="1500">
+      <img class="poster" src="assets/plates/anterior_normal.webp" alt="" width="1400" height="1500" loading="lazy">
       <div class="split wide">
         <div class="pane-3d"><div class="gl-host"></div><canvas class="ink" id="planes-ink" aria-hidden="true"></canvas><p class="pane-label">All planes</p><p class="fig-note" id="planes-note">Drag to orbit · Scroll or pinch to zoom · Click a tag</p></div>
         <div class="pane-2d"><canvas class="fig-canvas" id="planes-canvas" aria-hidden="true"></canvas><p class="pane-label" id="planes-label">Apical four-chamber</p></div>
@@ -368,7 +374,7 @@
       <figcaption class="sr-only">How EchoPrime and EchoNet-Measurements read one study of the heart shown, in seven steps. EchoPrime: the 14 videos of the study, cut from the heart model, each tagged with its view; one video encoder that turns each video into 512 numbers, drawn as a stripe beside the video's view; the public attention weights of the chosen section, a line from each video to the section as wide as its weight, with the weight at its start, under a strip of the 15 sections; and the chosen section's task heads, of about 150: each number head with its value, ringed where it checks a measurement, then the words of its word heads. EchoNet-Measurements: the nine B-mode measurements, each on its view at the frame that it reports, with its heat maps and its caliper, and the nine Doppler and M-mode measurements on eight recordings, each with its value. Then the measurements of the chosen section beside one band, the heads' range of ± 10%, with a dot for each caliper and its value. Last, the report for the heart, with the words in a serif face and the measured numbers in blue. A click on the strip of sections, a tile or a sentence chooses a section. Arrows link each step to the next. The anchor sits beside the measurements, and the report runs across the foot of the figure. On a small screen, the steps run in more rows, and the figure scrolls.</figcaption>
     </figure>
     <figure class="fig" id="fig-tee">
-      <img class="poster" src="assets/plates/anterior_normal.webp" alt="" width="1400" height="1500">
+      <img class="poster" src="assets/plates/anterior_normal.webp" alt="" width="1400" height="1500" loading="lazy">
       <div class="split">
         <div class="pane-3d"><div class="gl-host"></div><p class="pane-label" id="tee-3dlabel">Probe and plane</p><p class="fig-note" id="tee-note">Drag to orbit</p></div>
         <div class="pane-2d"><canvas class="fig-canvas" id="tee-canvas" aria-hidden="true"></canvas><p class="pane-label" id="tee-label">ME four-chamber</p></div>

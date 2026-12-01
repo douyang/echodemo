@@ -68,7 +68,8 @@ archive/          markup of hidden chapters, not loaded by the site
 | Command | What it checks |
 | --- | --- |
 | `node tools/check-state.mjs` | Each chapter changes only its own state keys |
-| `node tools/preload.mjs --check` | The preload block of `index.html` lists every module (108) |
+| `node tools/preload.mjs --check` | The preload block of `index.html` lists every module (108), the chapters that need the heart model and the figures with a poster |
+| `node tools/slim-heart.mjs --check` | `assets/heart.json` holds no mesh that `assets/valves.json` replaces |
 | `node tools/stress-volumes.mjs --check` | Bonus chapter B1's stored LV volumes match the mesh |
 | `node tools/hinges.mjs --check` | The stored valve hinges (`assets/hinges.json`) match the model |
 | `node tools/crawlers.mjs --check` | `src/pages.js`, the head block of `index.html`, `sitemap.xml`, `llms.txt`, `_routes.json` and `_redirects` match the page and the order; no chapter's text changed without a new date |
@@ -82,7 +83,9 @@ Before a merge, every chapter is opened in Chromium at phone and desktop sizes. 
 
 ## Load time
 
-Every chapter loads about 115 files: 7.9 MB, or 4.1 MB with gzip, of which the heart model is 2.3 MB. The valve hinges add 147 KB, or 30 KB with gzip. Five changes cut the wait: grade bands built on first use, one chapter warmed at a time, a stored table of the stress volumes, `modulepreload` links with an early model download, and the model's fields kept in IndexedDB. In local tests the median first image fell from 2.92 s to 1.98 s. A next visit shows the heaviest chapters in 0.96 to 1.18 s.
+Every chapter loads about 118 files from the site: 8.1 MB, or 3.7 MB with gzip, of which the heart model is 2.2 MB. The fonts come from Google and are not in these numbers. The valve hinges add 147 KB, or 30 KB with gzip. Five changes cut the wait: grade bands built on first use, one chapter warmed at a time, a stored table of the stress volumes, `modulepreload` links with an early model download, and the model's fields kept in IndexedDB. In local tests the median first image fell from 2.92 s to 1.98 s. A next visit shows the heaviest chapters in 0.96 to 1.18 s.
+
+Three later changes cut the download. The early model download starts at a chapter's own address (`/as`) as well as at `#as`: before, it waited at `/as` until the modules ran. `assets/heart.json` holds only the meshes that the page keeps: the valve model (`assets/valves.json`) replaces the heart file's four valves at load, so `node tools/slim-heart.mjs` takes them out of the file (0.16 MB less with compression; the loaded model is the same). Run it after a new heart file comes from the model's build. The poster of Views is `loading="lazy"`, and the preload block asks for it on the two chapters that show it (Views and TEE): the other chapters download 0.14 MB less.
 
 ## Videos
 
