@@ -1512,8 +1512,22 @@ export class EchoView {
     const sacItems = [];
     const sacRings = this.sac ? peri.filter(closed).map((L) => L.pts) : [];
     if (sacRings.length) {
+      // The band is 1.6 cm on each side of the ring. It is filled as an outline: the ring moved out,
+      // and the ring moved in and turned the other way, so that the nonzero rule leaves the middle
+      // empty. The fill gives the band of a 3.2 cm line along the ring in a small part of its time.
+      const grow = (P, d) => {
+        const n = P.length;
+        let area = 0;
+        for (let i = 0, j = n - 1; i < n; j = i++) area += P[j][0] * P[i][1] - P[i][0] * P[j][1];
+        const sg = area > 0 ? 1 : -1;
+        return P.map((p, i) => {
+          const a = P[(i + n - 3) % n], b = P[(i + 3) % n];
+          const tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1;
+          return [p[0] + (sg * ty / l) * d, p[1] - (sg * tx / l) * d];
+        });
+      };
       sacItems.push(
-        { lines: sacRings, closed: true, e: -11, w: 3.2 },
+        { polys: sacRings.flatMap((P) => [grow(P, 1.6), grow(P, -1.6).reverse()]), e: -11 },
         { polys: [...sacRings, ...outer.map((L) => L.pts)], rule: 'evenodd', e: DB.blood, blood: true },
         { polys: loops.filter((L) => !outer.includes(L)).map((L) => L.pts), e: DB.blood, blood: true },
       );

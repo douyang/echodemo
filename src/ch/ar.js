@@ -393,7 +393,7 @@ function lvotPW(ctx, P, v) {
   const vti = v.lvotVti;
   const ET = EV.avc - EV.avo;
   const shape = (u) => (u > 0 && u < 1 ? Math.pow(Math.sin(Math.PI * u), 0.8) : 0);
-  const f = 0.6;                                      // mean of the shape over ejection
+  const f = 0.6795;                                   // mean of the shape over ejection: Γ(0.9) ÷ (√π Γ(1.4))
   const vpk = vti / ((ET / 1000) * f);               // cm/s
   const vs = Math.max(3, Math.ceil(vpk / 100 + 0.4));
   const fn = (uu) => {
