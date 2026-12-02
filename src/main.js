@@ -2,6 +2,7 @@
 import { state, set, subscribe, declare, reducedMotion, motion } from './state.js';
 import { REFS } from './refs.js';
 import { CHAPTERS, BAR, MAIN, PARTS, numOf, barOf } from './chapters.js';
+import { ALIAS } from './order.js';
 import { NORM_TABLES } from './norms.js';
 import { QUIZ } from './quiz.js';
 import { PHENOS, PHENO_STORE, presetsFor, PRESET_KEYS } from './pheno.js';
@@ -17,10 +18,6 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEYS = CHAPTERS.map((c) => c.key);
-// old addresses: Planes is archived and Automated measurements is hidden (order.js), #views names
-// Views (key windows), Constrictive pericarditis is a setting of Pericardial disease, and the
-// inferior vena cava a setting of Doppler hemodynamics
-const ALIAS = { planes: 'windows', views: 'windows', measure: 'ai', constrict: 'peri', ivc: 'pressure' };
 // the state that an old address opens its chapter in
 const ALIAS_STATE = { constrict: { periMode: 'cp', periS: 0.55 }, ivc: { pressMode: 'ivc' } };
 /** The chapter index of an address's #key, or -1. An alias applies only to a key that is not a chapter. */

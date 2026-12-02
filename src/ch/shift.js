@@ -188,10 +188,13 @@ function draw(sh, t) {
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = SC.cal;
-      ctx.fillText(`${D.vm.toFixed(2)} m/s`, box.x + 8, yb - D.vm * k - 5);
+      // near the strip's top the label goes to the right end of the line, clear of the panel title
+      const ly = yb - D.vm * k, near = ly < box.y + 14;
+      ctx.textAlign = near ? 'right' : 'left';
+      ctx.fillText(`${D.vm.toFixed(2)} m/s`, near ? box.x + box.w - 8 : box.x + 8, ly - 5);
     } else {
       ctx.fillStyle = SC.cal;
-      ctx.fillText('aliasing: the peak wraps below the baseline', box.x + 8, box.y + 16);
+      ctx.fillText('aliasing: the peak wraps around the display', box.x + 8, box.y + 16);
     }
     ctx.restore();
   }

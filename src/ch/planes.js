@@ -616,6 +616,9 @@ async function enter() {
   echo.setView(st.pfocus, { animate: false });
   syncFree(false);
   stage.onFrame = onFrame;
+  // a poster that has not arrived by now would only show through the finished 3D view: drop it
+  const poster = fig.querySelector('img.poster');
+  if (poster && !(poster.complete && poster.naturalWidth)) poster.remove();
   fig.classList.add('gl-ready');
   stage.resize();
   echo.resize();

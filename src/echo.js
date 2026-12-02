@@ -1515,19 +1515,44 @@ export class EchoView {
       // The band is 1.6 cm on each side of the ring. It is filled as an outline: the ring moved out,
       // and the ring moved in and turned the other way, so that the nonzero rule leaves the middle
       // empty. The fill gives the band of a 3.2 cm line along the ring in a small part of its time.
+      // Each point moves along the normal of the chord between the ring points 0.3 cm of ring length
+      // before and after it. Neighbouring points give no normal at a knot of points (the crux of the
+      // Amyloid and Barlow hearts), where the two outlines then cross and leave a hole in the band.
+      // Every ring turns one way first, so that the bands of two rings add where they overlap.
+      const area2 = (P) => { let s = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) s += P[j][0] * P[i][1] - P[i][0] * P[j][1]; return s; };
       const grow = (P, d) => {
         const n = P.length;
-        let area = 0;
-        for (let i = 0, j = n - 1; i < n; j = i++) area += P[j][0] * P[i][1] - P[i][0] * P[j][1];
-        const sg = area > 0 ? 1 : -1;
+        const walk = (i, dir) => {
+          let k = i, s = 0;
+          for (let m = 0; m < (n >> 1) && s < 0.3; m++) {
+            const q = P[(k + dir + n) % n];
+            s += Math.hypot(q[0] - P[k][0], q[1] - P[k][1]);
+            k = (k + dir + n) % n;
+          }
+          return P[k];
+        };
         return P.map((p, i) => {
-          const a = P[(i + n - 3) % n], b = P[(i + 3) % n];
+          const a = walk(i, -1), b = walk(i, 1);
           const tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1;
-          return [p[0] + (sg * ty / l) * d, p[1] - (sg * tx / l) * d];
+          return [p[0] + (ty / l) * d, p[1] - (tx / l) * d];
         });
       };
+      // An outline needs a ring larger than the band: a ring under 8 points or 3.4 cm across keeps
+      // the 3.2 cm line, in the same item, so that the later structures keep their numbers.
+      const large = (P) => {
+        if (P.length < 8) return false;
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (const [x, y] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        return Math.max(x1 - x0, y1 - y0) >= 3.4;
+      };
+      const rings = sacRings.map((P) => (area2(P) > 0 ? P : [...P].reverse()));
+      const band = { e: -11 };
+      const outlines = rings.filter(large).flatMap((P) => [grow(P, 1.6), grow(P, -1.6).reverse()]);
+      const small = rings.filter((P) => !large(P));
+      if (outlines.length) band.polys = outlines;
+      if (small.length) Object.assign(band, { lines: small, closed: true, w: 3.2 });
       sacItems.push(
-        { polys: sacRings.flatMap((P) => [grow(P, 1.6), grow(P, -1.6).reverse()]), e: -11 },
+        band,
         { polys: [...sacRings, ...outer.map((L) => L.pts)], rule: 'evenodd', e: DB.blood, blood: true },
         { polys: loops.filter((L) => !outer.includes(L)).map((L) => L.pts), e: DB.blood, blood: true },
       );
