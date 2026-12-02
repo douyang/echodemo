@@ -35,6 +35,7 @@
 <link rel="modulepreload" href="src/jets.js">
 <link rel="modulepreload" href="src/music.js">
 <link rel="modulepreload" href="src/pages.js">
+<link rel="modulepreload" href="src/search.js">
 <link rel="modulepreload" href="src/ch/pulse.js">
 <link rel="modulepreload" href="src/ch/image.js">
 <link rel="modulepreload" href="src/ch/windows.js">
@@ -99,6 +100,7 @@
 <link rel="modulepreload" href="src/straintrack.js">
 <link rel="modulepreload" href="src/straincal.js">
 <link rel="modulepreload" href="src/meshjet.js">
+<link rel="modulepreload" href="src/calcfig.js">
 <link rel="modulepreload" href="src/constriction.js">
 <link rel="modulepreload" href="src/stresscal.js">
 <link rel="modulepreload" href="src/gl/rvpemesh.js">
@@ -132,14 +134,20 @@
 // a chapter whose figure needs the heart model at once: its files and modules load from the start
 (() => {
   const MODEL = ['windows', 'eject', 'fill', 'rv', 'as', 'ar', 'ms', 'mr', 'tr', 'tee', 'tavr', 'mteer', 'tteer', 'aorta', 'stress', 'strain', 'hcm', 'amyloid', 'peri', 'prosthetic', 'endocarditis', 'shunts', 'masses', 'mi', 'lvad'];
-  if (!MODEL.includes(location.hash.slice(1))) return;
+  const POSTER = { windows: 'assets/plates/anterior_normal.webp', tee: 'assets/plates/anterior_normal.webp' };
+  // the chapter in both forms of the address: /tavr (the site) and #tavr (a local server, an old link)
+  const KEYS = [location.hash.slice(1), location.pathname.replace(/^\/+|\/+$/g, '')];
   const add = (rel, href, as) => {
     const l = document.createElement('link');
     l.rel = rel;
     l.href = href;
-    if (as) { l.as = as; l.crossOrigin = 'anonymous'; }
+    if (as) l.as = as;
+    if (as === 'fetch') l.crossOrigin = 'anonymous';
     document.head.appendChild(l);
   };
+  const shown = KEYS.find((k) => Object.prototype.hasOwnProperty.call(POSTER, k));
+  if (shown) add('preload', POSTER[shown], 'image');
+  if (!KEYS.some((k) => MODEL.includes(k))) return;
   for (const f of ['assets/anatomy.json', 'assets/heart.json', 'assets/valves.json', 'assets/hinges.json']) add('preload', f, 'fetch');
   for (const f of ['src/gl/pabend.js', 'src/gl/rvdetail.js', 'src/gl/mvopen.js', 'src/gl/phenomesh.js', 'src/echo.js', 'src/gl/liver3d.js']) add('modulepreload', f);
 })();
@@ -171,6 +179,11 @@
         <option value="bav">Bicuspid AS</option>
       </select>
     </label>
+    <!-- search: the / key opens it too (src/search.js) -->
+    <button class="tool" id="btn-search" type="button" aria-haspopup="dialog" aria-keyshortcuts="/ Control+K Meta+K" aria-label="Search the chapters" title="Search (/)">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.4 10.4 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <span class="t">Search</span>
+    </button>
     <!-- hidden: Normal values opens from the report chapter (#ch-report) -->
     <button class="tool" id="btn-norms" type="button" aria-haspopup="dialog" aria-label="Normal values" hidden>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h11M6 2v12" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
@@ -215,7 +228,7 @@
       <figcaption class="sr-only">An ultrasound beam intersects flowing blood at an angle. The Doppler display below shows the measured velocity, the Nyquist limit and aliasing.</figcaption>
     </figure>
     <figure class="fig" id="fig-windows">
-      <img class="poster" src="assets/plates/anterior_normal.webp" alt="" width="1400" height="1500">
+      <img class="poster" src="assets/plates/anterior_normal.webp" alt="" width="1400" height="1500" loading="lazy">
       <div class="split views3">
         <div class="pane-3d pane-planes"><div class="gl-host"></div><canvas class="ink" id="windows-ink" aria-hidden="true"></canvas><p class="pane-label" id="windows-planelabel">Probe and body</p><p class="fig-note" id="windows-note">Drag to orbit</p></div>
         <div class="pane-3d pane-section"><div class="gl-host"></div><div class="overlay" id="windows-overlay"></div><p class="pane-label" id="windows-3dlabel">Cross-section</p></div>
@@ -225,7 +238,7 @@
     </figure>
     <!-- Planes, archived: hidden, and not in CHAPTERS (src/order.js, SHOW_PLANES) -->
     <figure class="fig" id="fig-planes" hidden>
-      <img class="poster" src="assets/plates/anterior_normal.webp" alt="" width="1400" height="1500">
+      <img class="poster" src="assets/plates/anterior_normal.webp" alt="" width="1400" height="1500" loading="lazy">
       <div class="split wide">
         <div class="pane-3d"><div class="gl-host"></div><canvas class="ink" id="planes-ink" aria-hidden="true"></canvas><p class="pane-label">All planes</p><p class="fig-note" id="planes-note">Drag to orbit · Scroll or pinch to zoom · Click a tag</p></div>
         <div class="pane-2d"><canvas class="fig-canvas" id="planes-canvas" aria-hidden="true"></canvas><p class="pane-label" id="planes-label">Apical four-chamber</p></div>
@@ -361,7 +374,7 @@
       <figcaption class="sr-only">How EchoPrime and EchoNet-Measurements read one study of the heart shown, in seven steps. EchoPrime: the 14 videos of the study, cut from the heart model, each tagged with its view; one video encoder that turns each video into 512 numbers, drawn as a stripe beside the video's view; the public attention weights of the chosen section, a line from each video to the section as wide as its weight, with the weight at its start, under a strip of the 15 sections; and the chosen section's task heads, of about 150: each number head with its value, ringed where it checks a measurement, then the words of its word heads. EchoNet-Measurements: the nine B-mode measurements, each on its view at the frame that it reports, with its heat maps and its caliper, and the nine Doppler and M-mode measurements on eight recordings, each with its value. Then the measurements of the chosen section beside one band, the heads' range of ± 10%, with a dot for each caliper and its value. Last, the report for the heart, with the words in a serif face and the measured numbers in blue. A click on the strip of sections, a tile or a sentence chooses a section. Arrows link each step to the next. The anchor sits beside the measurements, and the report runs across the foot of the figure. On a small screen, the steps run in more rows, and the figure scrolls.</figcaption>
     </figure>
     <figure class="fig" id="fig-tee">
-      <img class="poster" src="assets/plates/anterior_normal.webp" alt="" width="1400" height="1500">
+      <img class="poster" src="assets/plates/anterior_normal.webp" alt="" width="1400" height="1500" loading="lazy">
       <div class="split">
         <div class="pane-3d"><div class="gl-host"></div><p class="pane-label" id="tee-3dlabel">Probe and plane</p><p class="fig-note" id="tee-note">Drag to orbit</p></div>
         <div class="pane-2d"><canvas class="fig-canvas" id="tee-canvas" aria-hidden="true"></canvas><p class="pane-label" id="tee-label">ME four-chamber</p></div>
@@ -1422,8 +1435,9 @@
       </div>
       <dl class="readouts"></dl>
       <p class="live"></p>
-      <!-- the calculations, with buttons on six measurements (Baumgartner 2017): src/ch/as.js -->
-      <section class="ase asx" id="as-calc" aria-label="Aortic stenosis: measurements, calculations, grades and result"></section>
+      <!-- the calculations, a valve area calculator: seven measurements that take a typed number or ▲▼
+           (Baumgartner 2017): src/ch/as.js. The line here stays under its title -->
+      <section class="ase asx" id="as-calc" aria-label="Aortic stenosis: valve area calculator, grades and result"><p class="ase-lede">This valve area calculator takes your own measurements: type a number, or step it with the arrows. The continuity equation gives the AVA, the AVA index and the dimensionless index, and the grade and the figure follow.</p></section>
       <div class="prose" data-part="prose">
         <h3>Natural history</h3>
         <ol class="steps">
@@ -1579,8 +1593,9 @@
       </div>
       <dl class="readouts"></dl>
       <p class="live"></p>
-      <!-- the calculations, with buttons on thirteen measurements and the flail switch (Zoghbi 2017 Figure 18): src/ch/mr.js -->
-      <section class="ase asx" id="mr-calc" aria-label="Mitral regurgitation: measurements, calculations, criteria and result"></section>
+      <!-- the calculations, a PISA calculator: fourteen measurements that take a typed number or ▲▼,
+           and the flail switch (Zoghbi 2017 Figure 18): src/ch/mr.js. The line here stays under its title -->
+      <section class="ase asx" id="mr-calc" aria-label="Mitral regurgitation: PISA calculator, criteria and result"><p class="ase-lede">This PISA calculator takes your own measurements: type a number, or step it with the arrows. The flow rate, the EROA, the regurgitant volume and fraction, the grade and the figure follow.</p></section>
       <div class="prose" data-part="prose">
         <h3>Echocardiographic findings by grade and stage</h3>
         <ol class="steps">
@@ -1645,8 +1660,9 @@
       </div>
       <dl class="readouts"></dl>
       <p class="live"></p>
-      <!-- the calculations, with buttons on fifteen measurements and two switches (Zoghbi 2017 Figure 31; Lancellotti 2022 Table 16): src/ch/tr.js -->
-      <section class="ase asx" id="tr-calc" aria-label="Tricuspid regurgitation: measurements, pressures, calculations, criteria and result"></section>
+      <!-- the calculations, a PISA calculator: sixteen measurements that take a typed number or ▲▼, and
+           two switches (Zoghbi 2017 Figure 31; Lancellotti 2022 Table 16): src/ch/tr.js. The line here stays under its title -->
+      <section class="ase asx" id="tr-calc" aria-label="Tricuspid regurgitation: PISA calculator, pressures, criteria and result"><p class="ase-lede">This PISA calculator takes your own measurements: type a number, or step it with the arrows. The EROA, the regurgitant volume, the RV systolic pressure, the grade and the figure follow.</p></section>
       <div class="prose" data-part="prose">
         <h3>Echocardiographic findings by grade</h3>
         <ol class="steps">
@@ -2718,6 +2734,15 @@
     </div>
   </nav>
 </div>
+
+<dialog id="dlg-search" aria-labelledby="search-title">
+  <div class="dlg-head srch-head">
+    <h2 id="search-title" class="sr-only">Search</h2>
+    <label class="srch-box"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.4 10.4 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><input id="search-q" type="search" placeholder="Search: PISA, E/e′, TAPSE" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search the chapters and the normal values" aria-controls="search-res" aria-describedby="search-n"></label>
+    <button class="tool" type="button" data-close>Close</button>
+  </div>
+  <div class="dlg-body"><p class="srch-n" id="search-n" aria-live="polite"></p><ol class="srch-res" id="search-res"></ol></div>
+</dialog>
 
 <dialog id="dlg-chapters" aria-labelledby="chapters-title">
   <div class="dlg-head"><h2 id="chapters-title">Chapters</h2><button class="tool" type="button" data-close>Close</button></div>

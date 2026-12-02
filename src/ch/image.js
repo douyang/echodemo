@@ -248,6 +248,7 @@ function drawArtifact(ctx, t, E, x0, y0, cx, top, R, half, Xp, Yp, narrow) {
   const q = E.toPlane(an.mv, g);
   const [rv, av] = polar(q[0], q[1]);
   const span = 0.11;                         // radians of the ring across the beam
+  const FACES = 0.28;                        // cm between the ring's two faces
   const ring = (r, alpha, width) => {
     ctx.save();
     ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
@@ -276,8 +277,9 @@ function drawArtifact(ctx, t, E, x0, y0, cx, top, R, half, Xp, Yp, narrow) {
       ctx.fill(p);
     }
     if (kind === 'reverb') {
-      // the pulse bounces between the two faces of the ring: copies at equal spacing behind it
-      for (let k = 1; k <= 5; k++) ring(rv + k * 0.75, 0.75 - k * 0.12, 2.2);
+      // the pulse bounces between the two faces of the ring: each round trip adds a copy of the
+      // deeper face one face-to-face distance further on, at 2, 3, 4... times that distance
+      for (let k = 2; k <= 11; k++) ring(rv + k * FACES, 0.72 * 0.8 ** (k - 2), 2.2);
     }
     if (kind === 'lobe') {
       // energy off the main beam returns from the ring and is drawn along the main beam:
@@ -291,7 +293,7 @@ function drawArtifact(ctx, t, E, x0, y0, cx, top, R, half, Xp, Yp, narrow) {
       ctx.restore();
     }
     ring(rv, 1, 4);
-    ring(rv + 0.28, 0.9, 3);
+    ring(rv + FACES, 0.9, 3);
   }
   if (kind === 'mirror') {
     // the pericardium behind the LV is a strong, smooth reflector: structures in front of it
