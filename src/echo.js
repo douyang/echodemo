@@ -1520,7 +1520,8 @@ export class EchoView {
       // Amyloid and Barlow hearts), where the two outlines then cross and leave a hole in the band.
       // Every ring turns one way first, so that the bands of two rings add where they overlap.
       const area2 = (P) => { let s = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) s += P[j][0] * P[i][1] - P[i][0] * P[j][1]; return s; };
-      const grow = (P, d) => {
+      // The normal of every point, and the chord it was taken from.
+      const normals = (P) => {
         const n = P.length;
         const walk = (i, dir) => {
           let k = i, s = 0;
@@ -1533,10 +1534,15 @@ export class EchoView {
         };
         return P.map((p, i) => {
           const a = walk(i, -1), b = walk(i, 1);
-          const tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1;
-          return [p[0] + (ty / l) * d, p[1] - (tx / l) * d];
+          const tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty);
+          return [ty / (l || 1), -tx / (l || 1), l];
         });
       };
+      const shift = (P, N, d) => P.map((p, i) => [p[0] + N[i][0] * d, p[1] + N[i][1] * d]);
+      // A fold (the cut runs out and back on itself) brings the two ends of a walk close together, and
+      // the normal there turns round. A disc of the band's radius round such a point fills what the
+      // outlines miss; it turns the way the outer outline turns, and it lies inside the true band.
+      const disc = (c) => Array.from({ length: 32 }, (_, k) => [c[0] + 1.6 * Math.cos((Math.PI * k) / 16), c[1] + 1.6 * Math.sin((Math.PI * k) / 16)]);
       // An outline needs a ring larger than the band: a ring under 8 points or 3.4 cm across keeps
       // the 3.2 cm line, in the same item, so that the later structures keep their numbers.
       const large = (P) => {
@@ -1547,7 +1553,17 @@ export class EchoView {
       };
       const rings = sacRings.map((P) => (area2(P) > 0 ? P : [...P].reverse()));
       const band = { e: -11 };
-      const outlines = rings.filter(large).flatMap((P) => [grow(P, 1.6), grow(P, -1.6).reverse()]);
+      const outlines = [];
+      for (const P of rings.filter(large)) {
+        const N = normals(P);
+        outlines.push(shift(P, N, 1.6), shift(P, N, -1.6).reverse());
+        let last = null;
+        P.forEach((p, i) => {
+          if (N[i][2] >= 0.2 || (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.2)) return;
+          outlines.push(disc(p));
+          last = p;
+        });
+      }
       const small = rings.filter((P) => !large(P));
       if (outlines.length) band.polys = outlines;
       if (small.length) Object.assign(band, { lines: small, closed: true, w: 3.2 });

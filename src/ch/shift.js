@@ -193,8 +193,12 @@ function draw(sh, t) {
       ctx.textAlign = near ? 'right' : 'left';
       ctx.fillText(`${D.vm.toFixed(2)} m/s`, near ? box.x + box.w - 8 : box.x + 8, ly - 5);
     } else {
+      // on a dark backing, so that it stays legible over the wrapped signal
+      const note = 'aliasing: the peak wraps around';
+      ctx.fillStyle = 'rgba(16,19,21,0.82)';
+      ctx.fillRect(box.x + 4, box.y + 5, ctx.measureText(note).width + 8, 15);
       ctx.fillStyle = SC.cal;
-      ctx.fillText('aliasing: the peak wraps around the display', box.x + 8, box.y + 16);
+      ctx.fillText(note, box.x + 8, box.y + 16);
     }
     ctx.restore();
   }

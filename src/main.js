@@ -2,7 +2,7 @@
 import { state, set, subscribe, declare, reducedMotion, motion } from './state.js';
 import { REFS } from './refs.js';
 import { CHAPTERS, BAR, MAIN, PARTS, numOf, barOf } from './chapters.js';
-import { ALIAS } from './order.js';
+import { ALIAS, SITE } from './order.js';
 import { NORM_TABLES } from './norms.js';
 import { QUIZ } from './quiz.js';
 import { PHENOS, PHENO_STORE, presetsFor, PRESET_KEYS } from './pheno.js';
@@ -28,7 +28,7 @@ const CH = Object.fromEntries(KEYS.map((k, i) => [k, i]));
 // preview for search engines and link previews. Elsewhere (a local server, the tools) the page keeps
 // the old form, #tavr, which serves no other address. Both forms open their chapter, and so does an
 // old address /#tavr on the site.
-const PATHS = /(^|\.)intro2echo\.com$|\.pages\.dev$/.test(location.hostname);
+const PATHS = SITE.test(location.hostname);
 /** The chapter key in the path of the address ('' at the site's root). */
 const pathKey = () => location.pathname.replace(/^\/+|\/+$/g, '');
 /** The address of chapter k (or an old key) in the page's form. */

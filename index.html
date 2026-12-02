@@ -140,8 +140,9 @@
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const keyOf = (k) => { const c = KEYS.includes(k) ? k : own(ALIAS, k) ? ALIAS[k] : ''; return KEYS.includes(c) ? c : ''; };
   // the chapter that the page opens, by the rule of src/main.js: the #key when it names a chapter
-  // or an old address (ALIAS), else the path (/tavr on the site)
-  const key = keyOf(location.hash.slice(1)) || keyOf(location.pathname.replace(/^\/+|\/+$/g, ''));
+  // or an old address (ALIAS), else, on the site (SITE in src/order.js), the path (/tavr)
+  const site = /(^|\.)intro2echo\.com$|\.pages\.dev$/.test(location.hostname);
+  const key = keyOf(location.hash.slice(1)) || (site ? keyOf(location.pathname.replace(/^\/+|\/+$/g, '')) : '');
   const add = (rel, href, as) => {
     const l = document.createElement('link');
     l.rel = rel;

@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHAPTERS } from '../src/chapters.js';
-import { ALIAS } from '../src/order.js';
+import { ALIAS, SITE } from '../src/order.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const INDEX = path.join(ROOT, 'index.html');
@@ -53,16 +53,20 @@ const attr = (tag, name) => {
   return m ? (m[1] ?? m[2] ?? m[3]) : null;
 };
 const posters = [];
-for (const m of html.matchAll(/<img\b[^>]*>/gi)) {
+// comments hold no poster: blank them out, keeping every offset
+const scan = html.replace(/<!--[\s\S]*?-->/g, (c) => ' '.repeat(c.length));
+for (const m of scan.matchAll(/<img\b[^>]*>/gi)) {
   if (!/(^|\s)poster(\s|$)/.test(attr(m[0], 'class') || '')) continue;
-  const at = html.slice(0, m.index).lastIndexOf('<figure'), fig = at < 0 ? '' : html.slice(at, html.indexOf('>', at) + 1);
-  const where = at < 0 || html.slice(at, m.index).includes('</figure>') ? null : (attr(fig, 'id') || '').match(/^fig-([\w-]+)$/);
+  const at = scan.slice(0, m.index).lastIndexOf('<figure'), fig = at < 0 ? '' : scan.slice(at, scan.indexOf('>', at) + 1);
+  const where = at < 0 || scan.slice(at, m.index).includes('</figure>') ? null : (attr(fig, 'id') || '').match(/^fig-([\w-]+)$/);
   if (!where) throw new Error(`index.html: a poster (${m[0].slice(0, 60)}...) sits in no figure with an id fig-<key>`);
   if ((attr(m[0], 'loading') || '').toLowerCase() !== 'lazy') throw new Error(`index.html: the poster of fig-${where[1]} needs loading="lazy"`);
   const src = attr(m[0], 'src');
   if (!src) throw new Error(`index.html: the poster of fig-${where[1]} has no src`);
+  if (src.includes('&')) throw new Error(`index.html: the poster of fig-${where[1]} has '&' in its src; write the path without it`);
   if (/\shidden(?=[\s>=])/i.test(fig)) continue;
   if (!KEYS.includes(where[1])) throw new Error(`index.html: fig-${where[1]} has a poster and no chapter`);
+  if (posters.some(([k]) => k === where[1])) throw new Error(`index.html: fig-${where[1]} has two posters`);
   posters.push([where[1], src]);
 }
 // JSON with no '<', so that no value can close the inline script
@@ -84,8 +88,9 @@ const block = [
   '  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);',
   "  const keyOf = (k) => { const c = KEYS.includes(k) ? k : own(ALIAS, k) ? ALIAS[k] : ''; return KEYS.includes(c) ? c : ''; };",
   '  // the chapter that the page opens, by the rule of src/main.js: the #key when it names a chapter',
-  '  // or an old address (ALIAS), else the path (/tavr on the site)',
-  "  const key = keyOf(location.hash.slice(1)) || keyOf(location.pathname.replace(/^\\/+|\\/+$/g, ''));",
+  '  // or an old address (ALIAS), else, on the site (SITE in src/order.js), the path (/tavr)',
+  `  const site = /${SITE.source}/.test(location.hostname);`,
+  "  const key = keyOf(location.hash.slice(1)) || (site ? keyOf(location.pathname.replace(/^\\/+|\\/+$/g, '')) : '');",
   '  const add = (rel, href, as) => {',
   "    const l = document.createElement('link');",
   '    l.rel = rel;',
