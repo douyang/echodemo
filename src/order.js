@@ -60,6 +60,16 @@ export const SHOW_CONSTRICT = false;
 //  4. Run node tools/preload.mjs.
 export const SHOW_IVC = false;
 
+// Old addresses and the chapter that each opens (src/main.js, and the preload script that
+// tools/preload.mjs writes into index.html): Planes is archived and Automated measurements is
+// hidden, #views names Views (key windows), Constrictive pericarditis is a setting of Pericardial
+// disease, and the inferior vena cava a setting of Doppler hemodynamics. An alias applies only to
+// a key that is not a chapter.
+export const ALIAS = { planes: 'windows', views: 'windows', measure: 'ai', constrict: 'peri', ivc: 'pressure' };
+// The hosts where each chapter has an address of its own (/tavr): the site and its previews. Elsewhere
+// (a local server, the tools) only #tavr names a chapter.
+export const SITE = /(^|\.)intro2echo\.com$|\.pages\.dev$/;
+
 /** The main chapters, in reading order: the numbers 01, 02 ..., the tour, and the chapter bar and its list before B. */
 export const ORDER = [
   'pulse', 'image', 'shift', 'windows', ...(SHOW_PLANES ? ['planes'] : []), 'cycle', 'loop', ...(SHOW_IVC ? ['ivc'] : []), 'pressure',

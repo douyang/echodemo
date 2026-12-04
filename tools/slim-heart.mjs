@@ -5,8 +5,9 @@
 //   node tools/slim-heart.mjs           write assets/heart.json (no change when it is slim already)
 //   node tools/slim-heart.mjs --check   fail when heart.json holds a mesh that valves.json replaces
 // Run it after a new heart.json comes from the heart model's build (heartmodel: blender/build_heart.py).
-// Writing needs the meshoptimizer package, for its encoder: `npm i --no-save meshoptimizer`, or
-// MESHOPT=<the folder of the package>. The check needs nothing.
+// Writing needs the meshoptimizer package, for its encoder. Install it outside the repository, whose
+// root is the site: `npm i --prefix /tmp/meshopt meshoptimizer`, then
+// MESHOPT=/tmp/meshopt/node_modules/meshoptimizer node tools/slim-heart.mjs. The check needs nothing.
 //
 // No kept value changes. Each compressed view is decoded to the bytes that were stored (the view's
 // filter stays on them), the rows of the removed meshes are cut out, and the rest is encoded again
@@ -30,9 +31,30 @@ function read(file) {
   return { json, bin };
 }
 const meshNames = (json) => json.nodes.filter((n) => n.mesh !== undefined).map((n) => n.name);
+/**
+ * The tool compares glTF node names; the loader compares the names that three.js gives the meshes
+ * of the default scene. The two agree when every mesh has one primitive (three splits a mesh of two
+ * into two objects with new names), every node with a mesh is in the default scene, and every name
+ * is unique and needs no change by three (letters, digits, _ and -).
+ */
+function sameRule(file, json) {
+  const inScene = new Set(), walk = (i) => { if (inScene.has(i)) return; inScene.add(i); for (const c of json.nodes[i].children || []) walk(c); };
+  for (const i of json.scenes?.[json.scene ?? 0]?.nodes || []) walk(i);
+  const seen = new Set();
+  json.nodes.forEach((n, i) => {
+    if (n.mesh === undefined) return;
+    if (json.meshes[n.mesh].primitives.length !== 1) throw new Error(`${file}: mesh ${n.name} has ${json.meshes[n.mesh].primitives.length} primitives; this tool handles one`);
+    if (!inScene.has(i)) throw new Error(`${file}: node ${n.name} is not in the default scene`);
+    if (!/^[\w-]+$/.test(n.name || '')) throw new Error(`${file}: node name "${n.name}" is one that three.js changes`);
+    if (seen.has(n.name)) throw new Error(`${file}: two nodes are named ${n.name}`);
+    seen.add(n.name);
+  });
+}
 const brotli = (b) => zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }).length;
 
 const H = read(HEART), V = read(VALVES);
+sameRule('heart.json', H.json);
+sameRule('valves.json', V.json);
 const replaced = new Set(meshNames(V.json));
 const drop = meshNames(H.json).filter((n) => replaced.has(n));
 
@@ -44,7 +66,7 @@ if (!drop.length) { console.log('assets/heart.json is slim already: no mesh of i
 
 let M;
 try { M = await import(process.env.MESHOPT ? path.join(path.resolve(process.env.MESHOPT), 'index.js') : 'meshoptimizer'); } catch (e) {
-  throw new Error('the meshoptimizer package was not found: npm i --no-save meshoptimizer, or set MESHOPT to its folder');
+  throw new Error('the meshoptimizer package was not found: npm i --prefix /tmp/meshopt meshoptimizer, then set MESHOPT=/tmp/meshopt/node_modules/meshoptimizer');
 }
 const { MeshoptDecoder, MeshoptEncoder } = M;
 await MeshoptDecoder.ready; await MeshoptEncoder.ready;
@@ -67,6 +89,10 @@ const eachAccessor = (prim, fn) => {
   for (const t of prim.targets || []) for (const k of Object.keys(t)) t[k] = fn(t[k]);
 };
 json.meshes.forEach((m, i) => { if (keepMesh[i]) for (const p of m.primitives) eachAccessor(p, (a) => { keepAcc[a] = true; return a; }); });
+// an accessor that no primitive reads may be read by something this tool does not renumber
+const readBy = json.accessors.map(() => false);
+for (const m of json.meshes) for (const p of m.primitives) eachAccessor(p, (a) => { readBy[a] = true; return a; });
+readBy.forEach((r, i) => { if (!r) throw new Error(`heart.json: accessor ${i} is read by no primitive`); });
 const renumber = (keep) => { let n = 0; return keep.map((k) => (k ? n++ : -1)); };
 const nodeAt = renumber(keepNode), meshAt = renumber(keepMesh), accAt = renumber(keepAcc);
 
@@ -92,6 +118,7 @@ json.bufferViews.forEach((v, vi) => {
     rows += a.count;
   }
   if (end !== dec.length) throw new Error(`heart.json: view ${vi} holds rows that no accessor reads`);
+  if (!rows) throw new Error(`heart.json: view ${vi} would keep no rows; this tool does not remove a view`);
   const kept = new Uint8Array(rows * stride);
   let at = 0;
   for (const p of parts) { kept.set(p, at); at += p.length; }
@@ -103,7 +130,7 @@ json.bufferViews.forEach((v, vi) => {
   report.push(`  view ${vi} ${e.mode}${e.filter ? ` ${e.filter}` : ''}: ${e.count} rows to ${rows}, ${e.byteLength} B to ${enc.length} B`);
   e.byteOffset = binLen; e.byteLength = enc.length; e.count = rows;
   v.byteOffset = fallback; v.byteLength = rows * stride;
-  fallback += rows * stride;
+  fallback += rows * stride + ((4 - ((rows * stride) % 4)) % 4);   // each view starts on 4 bytes, as gltfpack writes
   const pad = (4 - (enc.length % 4)) % 4;
   chunks.push(Buffer.from(enc), Buffer.alloc(pad));
   binLen += enc.length + pad;

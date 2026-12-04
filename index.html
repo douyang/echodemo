@@ -26,6 +26,7 @@
 <link rel="modulepreload" href="src/state.js">
 <link rel="modulepreload" href="src/refs.js">
 <link rel="modulepreload" href="src/chapters.js">
+<link rel="modulepreload" href="src/order.js">
 <link rel="modulepreload" href="src/norms.js">
 <link rel="modulepreload" href="src/quiz.js">
 <link rel="modulepreload" href="src/pheno.js">
@@ -73,7 +74,6 @@
 <link rel="modulepreload" href="src/ch/tee.js">
 <link rel="modulepreload" href="src/ch/report.js">
 <link rel="modulepreload" href="src/ch/bonus.js">
-<link rel="modulepreload" href="src/order.js">
 <link rel="modulepreload" href="src/idbcache.js">
 <link rel="modulepreload" href="src/sketch.js">
 <link rel="modulepreload" href="src/scope.js">
@@ -134,9 +134,15 @@
 // a chapter whose figure needs the heart model at once: its files and modules load from the start
 (() => {
   const MODEL = ['windows', 'eject', 'fill', 'rv', 'as', 'ar', 'ms', 'mr', 'tr', 'tee', 'tavr', 'mteer', 'tteer', 'aorta', 'stress', 'strain', 'hcm', 'amyloid', 'peri', 'prosthetic', 'endocarditis', 'shunts', 'masses', 'mi', 'lvad'];
-  const POSTER = { windows: 'assets/plates/anterior_normal.webp', tee: 'assets/plates/anterior_normal.webp' };
-  // the chapter in both forms of the address: /tavr (the site) and #tavr (a local server, an old link)
-  const KEYS = [location.hash.slice(1), location.pathname.replace(/^\/+|\/+$/g, '')];
+  const POSTER = {"windows":"assets/plates/anterior_normal.webp","tee":"assets/plates/anterior_normal.webp"};
+  const KEYS = ["pulse","image","shift","windows","cycle","loop","pressure","eject","fill","segments","rv","as","ar","ms","mr","tr","tee","tavr","mteer","tteer","aorta","ai","bonus","stress","strain","hcm","amyloid","peri","prosthetic","endocarditis","shunts","masses","mi","lvad"];
+  const ALIAS = {"planes":"windows","views":"windows","measure":"ai","constrict":"peri","ivc":"pressure"};
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const keyOf = (k) => { const c = KEYS.includes(k) ? k : own(ALIAS, k) ? ALIAS[k] : ''; return KEYS.includes(c) ? c : ''; };
+  // the chapter that the page opens, by the rule of src/main.js: the #key when it names a chapter
+  // or an old address (ALIAS), else, on the site (SITE in src/order.js), the path (/tavr)
+  const site = /(^|\.)intro2echo\.com$|\.pages\.dev$/.test(location.hostname);
+  const key = keyOf(location.hash.slice(1)) || (site ? keyOf(location.pathname.replace(/^\/+|\/+$/g, '')) : '');
   const add = (rel, href, as) => {
     const l = document.createElement('link');
     l.rel = rel;
@@ -145,9 +151,8 @@
     if (as === 'fetch') l.crossOrigin = 'anonymous';
     document.head.appendChild(l);
   };
-  const shown = KEYS.find((k) => Object.prototype.hasOwnProperty.call(POSTER, k));
-  if (shown) add('preload', POSTER[shown], 'image');
-  if (!KEYS.some((k) => MODEL.includes(k))) return;
+  if (own(POSTER, key)) add('preload', POSTER[key], 'image');
+  if (!MODEL.includes(key)) return;
   for (const f of ['assets/anatomy.json', 'assets/heart.json', 'assets/valves.json', 'assets/hinges.json']) add('preload', f, 'fetch');
   for (const f of ['src/gl/pabend.js', 'src/gl/rvdetail.js', 'src/gl/mvopen.js', 'src/gl/phenomesh.js', 'src/echo.js', 'src/gl/liver3d.js']) add('modulepreload', f);
 })();

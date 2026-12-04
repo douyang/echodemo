@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHAPTERS } from '../src/chapters.js';
+import { ALIAS, SITE } from '../src/order.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const INDEX = path.join(ROOT, 'index.html');
@@ -43,13 +44,34 @@ const chapters = CHAPTERS.filter((c) => c.model).map((c) => c.key);
 const FILES = ['assets/anatomy.json', 'assets/heart.json', 'assets/valves.json', 'assets/hinges.json'];
 
 const html = fs.readFileSync(INDEX, 'utf8');
-// the figures that show a poster while their 3D view loads, by chapter key (a figure that is
-// `hidden` in the HTML belongs to no chapter)
-const posters = [...html.matchAll(/<figure class="fig" id="fig-([\w-]+)">\s*<img class="poster" src="([^"]+)"[^>]*>/g)];
-for (const m of posters) if (!/\sloading="lazy"/.test(m[0])) throw new Error(`index.html: the poster of fig-${m[1]} needs loading="lazy"`);
-const known = new Set(CHAPTERS.map((c) => c.key));
-for (const m of posters) if (!known.has(m[1])) throw new Error(`index.html: fig-${m[1]} has a poster and no chapter`);
-const POSTER = `{ ${posters.map((m) => `${m[1]}: '${m[2]}'`).join(', ')} }`;
+const KEYS = CHAPTERS.map((c) => c.key);
+// the figures that show a poster while their 3D view loads, by chapter key. Every poster is
+// loading="lazy", in any figure, so that no other address downloads it; a figure that is `hidden`
+// in the HTML belongs to no chapter and gets no preload.
+const attr = (tag, name) => {
+  const m = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i'));
+  return m ? (m[1] ?? m[2] ?? m[3]) : null;
+};
+const posters = [];
+// comments hold no poster: blank them out, keeping every offset
+const scan = html.replace(/<!--[\s\S]*?-->/g, (c) => ' '.repeat(c.length));
+for (const m of scan.matchAll(/<img\b[^>]*>/gi)) {
+  if (!/(^|\s)poster(\s|$)/.test(attr(m[0], 'class') || '')) continue;
+  const at = scan.slice(0, m.index).lastIndexOf('<figure'), fig = at < 0 ? '' : scan.slice(at, scan.indexOf('>', at) + 1);
+  const where = at < 0 || scan.slice(at, m.index).includes('</figure>') ? null : (attr(fig, 'id') || '').match(/^fig-([\w-]+)$/);
+  if (!where) throw new Error(`index.html: a poster (${m[0].slice(0, 60)}...) sits in no figure with an id fig-<key>`);
+  if ((attr(m[0], 'loading') || '').toLowerCase() !== 'lazy') throw new Error(`index.html: the poster of fig-${where[1]} needs loading="lazy"`);
+  const src = attr(m[0], 'src');
+  if (!src) throw new Error(`index.html: the poster of fig-${where[1]} has no src`);
+  if (src.includes('&')) throw new Error(`index.html: the poster of fig-${where[1]} has '&' in its src; write the path without it`);
+  if (/\shidden(?=[\s>=])/i.test(fig)) continue;
+  if (!KEYS.includes(where[1])) throw new Error(`index.html: fig-${where[1]} has a poster and no chapter`);
+  if (posters.some(([k]) => k === where[1])) throw new Error(`index.html: fig-${where[1]} has two posters`);
+  posters.push([where[1], src]);
+}
+// JSON with no '<', so that no value can close the inline script
+const js = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
+const POSTER = js(Object.fromEntries(posters));
 
 const START = '<!-- preload: tools/preload.mjs writes this block -->';
 const END = '<!-- /preload -->';
@@ -61,8 +83,14 @@ const block = [
   '(() => {',
   `  const MODEL = ${list(chapters)};`,
   `  const POSTER = ${POSTER};`,
-  '  // the chapter in both forms of the address: /tavr (the site) and #tavr (a local server, an old link)',
-  "  const KEYS = [location.hash.slice(1), location.pathname.replace(/^\\/+|\\/+$/g, '')];",
+  `  const KEYS = ${js(KEYS)};`,
+  `  const ALIAS = ${js(ALIAS)};`,
+  '  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);',
+  "  const keyOf = (k) => { const c = KEYS.includes(k) ? k : own(ALIAS, k) ? ALIAS[k] : ''; return KEYS.includes(c) ? c : ''; };",
+  '  // the chapter that the page opens, by the rule of src/main.js: the #key when it names a chapter',
+  '  // or an old address (ALIAS), else, on the site (SITE in src/order.js), the path (/tavr)',
+  `  const site = /${SITE.source}/.test(location.hostname);`,
+  "  const key = keyOf(location.hash.slice(1)) || (site ? keyOf(location.pathname.replace(/^\\/+|\\/+$/g, '')) : '');",
   '  const add = (rel, href, as) => {',
   "    const l = document.createElement('link');",
   '    l.rel = rel;',
@@ -71,9 +99,8 @@ const block = [
   "    if (as === 'fetch') l.crossOrigin = 'anonymous';",
   '    document.head.appendChild(l);',
   '  };',
-  '  const shown = KEYS.find((k) => Object.prototype.hasOwnProperty.call(POSTER, k));',
-  "  if (shown) add('preload', POSTER[shown], 'image');",
-  '  if (!KEYS.some((k) => MODEL.includes(k))) return;',
+  "  if (own(POSTER, key)) add('preload', POSTER[key], 'image');",
+  '  if (!MODEL.includes(key)) return;',
   `  for (const f of ${list(FILES)}) add('preload', f, 'fetch');`,
   `  for (const f of ${list(model.map(rel))}) add('modulepreload', f);`,
   '})();',

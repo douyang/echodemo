@@ -279,7 +279,8 @@ function drawArtifact(ctx, t, E, x0, y0, cx, top, R, half, Xp, Yp, narrow) {
     if (kind === 'reverb') {
       // the pulse bounces between the two faces of the ring: each round trip adds a copy of the
       // deeper face one face-to-face distance further on, at 2, 3, 4... times that distance
-      for (let k = 2; k <= 11; k++) ring(rv + k * FACES, 0.72 * 0.8 ** (k - 2), 2.2);
+      // the line narrows with the spacing, so that the copies stay apart on a small figure or a deep image
+      for (let k = 2; k <= 11; k++) ring(rv + k * FACES, 0.72 * 0.8 ** (k - 2), Math.min(2.2, 0.5 * FACES * E.map.scale));
     }
     if (kind === 'lobe') {
       // energy off the main beam returns from the ring and is drawn along the main beam:
@@ -292,8 +293,11 @@ function drawArtifact(ctx, t, E, x0, y0, cx, top, R, half, Xp, Yp, narrow) {
       ctx.stroke();
       ctx.restore();
     }
-    ring(rv, 1, 4);
-    ring(rv + FACES, 0.9, 3);
+    // with reverberations the two faces narrow as the copies do, so that the first copy stays apart
+    // from the deeper face on a small figure
+    const thin = kind === 'reverb' ? FACES * E.map.scale : Infinity;
+    ring(rv, 1, Math.min(4, thin));
+    ring(rv + FACES, 0.9, Math.min(3, 0.5 * thin));
   }
   if (kind === 'mirror') {
     // the pericardium behind the LV is a strong, smooth reflector: structures in front of it
@@ -332,9 +336,15 @@ function drawArtifact(ctx, t, E, x0, y0, cx, top, R, half, Xp, Yp, narrow) {
   const edge = (y) => cx + Math.tan(half) * Math.max(0, y + 9 - top);
   const cw = ctx.canvas.width / (ctx.getTransform().a || 1);
   const clampX = (s, x, y) => { const w = chipW(ctx, s); return Math.max(w / 2 + 4, Math.min(cw - w / 2 - 4, edge(y) - w / 2, x)); };
-  let [mx, my] = pt(rv - 0.9, av), [lx, ly] = kind === 'lobe' ? pt(rv + 1.1, av - 0.5) : pt(rv + 2.4, av);
-  mx = clampX('mechanical valve', mx, my);
-  lx = clampX(text, lx, ly);
+  // the valve's label at least 16 px above the ring, so that on a small figure it does not cover it;
+  // the reverberation label after the last copy, so that it covers none of them, and on a shallow
+  // image no deeper than just under the sector's edge
+  const after = Math.min(rv + 11 * FACES + 12 / E.map.scale, (R + 4) / E.map.scale);
+  let [mx, my] = pt(rv - Math.max(0.9, 16 / E.map.scale), av);
+  let [lx, ly] = kind === 'lobe' ? pt(rv + 1.1, av - 0.5) : kind === 'reverb' ? pt(after, av) : pt(rv + 2.4, av);
+  // each chip ends left of the sector's edge at its top, so that it covers no depth number
+  mx = clampX('mechanical valve', mx, my - 24);
+  lx = clampX(text, lx, ly - 24);
   if (Math.abs(lx - mx) < (chipW(ctx, text) + chipW(ctx, 'mechanical valve')) / 2 + 4 && Math.abs(ly - my) < 22) {
     ly = my + 22;
     lx = clampX(text, mx, ly);

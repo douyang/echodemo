@@ -156,8 +156,13 @@ export function spectral(ctx, box, o) {
         for (let k = 0; k < fns.length; k++) {
           const e = env[x * fns.length + k];
           if (Math.abs(e) < 0.02) continue;
-          // the true velocities that land on this row: u, u ± 2 Nyquist (aliasing)
-          const cands = Number.isFinite(nyq) && Math.abs(e) > nyq ? [u, u + 2 * nyq, u - 2 * nyq] : [u];
+          // the true velocities that land on this row: u, and u + 2n Nyquist toward the envelope's
+          // side for each wrap n that the envelope reaches (aliasing)
+          const cands = [u];
+          if (Number.isFinite(nyq) && nyq > 0 && Math.abs(e) > nyq) {
+            const sg = Math.sign(e);
+            for (let w = 1; w <= 64 && (2 * w - 1) * nyq <= Math.abs(e) * 1.02; w++) cands.push(u + sg * 2 * w * nyq);
+          }
           for (const v of cands) {
             if (Math.sign(v) !== Math.sign(e) && Math.abs(v) > 0.01) continue;
             const a = Math.abs(v), m = Math.abs(e);
