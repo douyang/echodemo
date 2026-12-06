@@ -164,7 +164,7 @@ Rendering needs Node 22, Playwright with Chromium, ffmpeg, and Python 3 with num
 
 ## Screenshots
 
-`docs/screenshots/` holds 43 screenshots: 41 at 1440 × 900 and 2 at 390 × 844. The README shows `planes.webp`. Take a chapter's screenshot again when its figure changes.
+`docs/screenshots/` holds 43 screenshots: 41 at 1440 × 900 and 2 at 390 × 844. The README shows `planes.webp`. Take a chapter's screenshot again when its figure changes, and take all of them again when the header, the chapter bar or the page background changes. `measure.webp` and `report.webp` show two hidden chapters (`SHOW_MEASURE` and `SHOW_REPORT` in `src/order.js`) and keep the older header.
 
 | | | |
 | --- | --- | --- |
